@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Личный планировщик"
+description = "Личный планировщик DataBot Solutions. Локальные данные IndexedDB без сервера, этап 1: каркас, темы и хранилище."
+version = "1.0.0"
+id = "artifacts/personal-planner"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 23303
+
+[services.development]
+run = "pnpm --filter @workspace/personal-planner run dev"
+
+[services.production]
+build = [ "npm", "run", "build" ]
+serve = "static"
+publicDir = "dist"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "23303"
+BASE_PATH = "/"
