@@ -17,6 +17,8 @@ export interface Task {
   recurrenceId: string | null;
   completedAt: ISODateTime | null;
   createdAt: ISODateTime;
+  /** Исходный день экземпляра: не меняется при переносе. */
+  occurrenceDate?: ISODate;
 }
 
 export interface RecurrenceRule {
@@ -28,6 +30,10 @@ export interface RecurrenceRule {
   endType: 'never' | 'date' | 'count';
   endDate: ISODate | null;
   count: number | null;
+  /** Снимок серии. Изменение экземпляра не изменяет остальные задачи. */
+  startDate?: ISODate;
+  template?: Task;
+  excludedDates?: ISODate[];
 }
 
 export interface Category { id: string; name: string; color: string }
@@ -69,4 +75,5 @@ export interface Settings {
   executeImmediately: boolean;
   moodReminderTime: LocalTime | null;
   onboardingCompleted: boolean;
+  taskFilters?: import('./planning').TaskFilters;
 }

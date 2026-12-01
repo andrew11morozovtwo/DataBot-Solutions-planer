@@ -13,7 +13,9 @@ import { AlertTriangle, RotateCcw } from 'lucide-react';
 import { StorageProvider, useStorage } from '@/ui/storage';
 import { Shell } from '@/ui/Shell';
 import { Logo } from '@/ui/Logo';
-import { TodayPage, ProjectsPage, StatePage, ChatPage, SettingsPage, NotFoundPage } from '@/ui/pages';
+import { StatePage, ChatPage, SettingsPage, NotFoundPage } from '@/ui/pages';
+import { TasksPage } from '@/ui/TasksPage';
+import { ProjectsPage } from '@/ui/ProjectsPage';
 
 function Gate() {
   const { status, retry } = useStorage();
@@ -57,7 +59,7 @@ function Gate() {
   return (
     <Shell>
       <Switch>
-        <Route path="/" component={TodayPage} />
+        <Route path="/" component={TasksPage} />
         <Route path="/projects" component={ProjectsPage} />
         <Route path="/state" component={StatePage} />
         <Route path="/chat" component={ChatPage} />

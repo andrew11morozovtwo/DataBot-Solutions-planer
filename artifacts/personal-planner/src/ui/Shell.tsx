@@ -5,7 +5,7 @@ import { Logo } from './Logo';
 
 export const NAV: { href: string; label: string; icon: LucideIcon; soon?: boolean }[] = [
   { href: '/', label: 'Сегодня', icon: CalendarDays },
-  { href: '/projects', label: 'Проекты', icon: FolderKanban, soon: true },
+  { href: '/projects', label: 'Проекты', icon: FolderKanban },
   { href: '/state', label: 'Состояние', icon: Activity, soon: true },
   { href: '/chat', label: 'Чат', icon: MessageCircle, soon: true },
   { href: '/settings', label: 'Настройки', icon: Cog },
@@ -39,7 +39,7 @@ export function Shell({ children }: { children: ReactNode }) {
           ))}
         </nav>
         <div className="sidebar-foot">
-          Этап 1 · фундамент. Данные хранятся только на этом устройстве.
+          Ваше личное пространство. Данные хранятся только на этом устройстве.
         </div>
       </aside>
 
