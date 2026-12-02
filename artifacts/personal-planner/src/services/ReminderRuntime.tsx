@@ -38,9 +38,17 @@ export function ReminderRuntime() {
     let alive = true;
     let workerPromise: Promise<ServiceWorkerRegistration | null> = Promise.resolve(null);
     if ('serviceWorker' in navigator) {
-      workerPromise = navigator.serviceWorker.register(`${import.meta.env.BASE_URL}reminder-sw.js`, {
-        scope: import.meta.env.BASE_URL,
+      let timeoutId = 0;
+      workerPromise = Promise.race([
+        navigator.serviceWorker.ready,
+        new Promise<ServiceWorkerRegistration>((_, reject) => {
+          timeoutId = window.setTimeout(() => reject(new Error('Service Worker не запустился вовремя.')), 8000);
+        }),
+      ]).then((registration) => {
+        window.clearTimeout(timeoutId);
+        return registration;
       }).catch((error: unknown) => {
+        window.clearTimeout(timeoutId);
         if (alive) setMessage(`Системные уведомления недоступны: ${errMsg(error)}. Баннеры приложения продолжают работать.`);
         return null;
       });

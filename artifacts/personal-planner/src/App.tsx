@@ -8,15 +8,22 @@ import '@fontsource/montserrat/cyrillic-600.css';
 import '@fontsource/montserrat/cyrillic-700.css';
 import '@fontsource/montserrat/latin-600.css';
 import '@fontsource/montserrat/latin-700.css';
+import { lazy, Suspense } from 'react';
 import { Route, Switch, Router as WouterRouter } from 'wouter';
 import { AlertTriangle, RotateCcw } from 'lucide-react';
 import { StorageProvider, useStorage } from '@/ui/storage';
 import { Shell } from '@/ui/Shell';
 import { Logo } from '@/ui/Logo';
-import { StatePage, ChatPage, SettingsPage, NotFoundPage } from '@/ui/pages';
-import { TasksPage } from '@/ui/TasksPage';
-import { ProjectsPage } from '@/ui/ProjectsPage';
+import { PwaProvider } from '@/ui/Pwa';
+import { NotFoundPage } from '@/ui/NotFoundPage';
+import { routeLoaders } from '@/ui/pageLoaders';
 import { ReminderRuntime } from '@/services/ReminderRuntime';
+
+const TasksPage = lazy(routeLoaders['/']);
+const ProjectsPage = lazy(routeLoaders['/projects']);
+const StatePage = lazy(routeLoaders['/state']);
+const ChatPage = lazy(routeLoaders['/chat']);
+const SettingsPage = lazy(routeLoaders['/settings']);
 
 function Gate() {
   const { status, retry } = useStorage();
@@ -60,25 +67,29 @@ function Gate() {
   return (
     <Shell>
       <ReminderRuntime />
-      <Switch>
-        <Route path="/" component={TasksPage} />
-        <Route path="/projects" component={ProjectsPage} />
-        <Route path="/state" component={StatePage} />
-        <Route path="/chat" component={ChatPage} />
-        <Route path="/settings" component={SettingsPage} />
-        <Route component={NotFoundPage} />
-      </Switch>
+      <Suspense fallback={<section className="card pad page-loading" aria-busy="true" data-testid="status-page-loading">Открываем раздел…</section>}>
+        <Switch>
+          <Route path="/" component={TasksPage} />
+          <Route path="/projects" component={ProjectsPage} />
+          <Route path="/state" component={StatePage} />
+          <Route path="/chat" component={ChatPage} />
+          <Route path="/settings" component={SettingsPage} />
+          <Route component={NotFoundPage} />
+        </Switch>
+      </Suspense>
     </Shell>
   );
 }
 
 function App() {
   return (
-    <StorageProvider>
-      <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}>
-        <Gate />
-      </WouterRouter>
-    </StorageProvider>
+    <PwaProvider>
+      <StorageProvider>
+        <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}>
+          <Gate />
+        </WouterRouter>
+      </StorageProvider>
+    </PwaProvider>
   );
 }
 

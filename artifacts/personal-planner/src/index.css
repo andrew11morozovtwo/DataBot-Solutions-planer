@@ -457,3 +457,35 @@ a { color: var(--link); }
   .state-history-heading h2 { font-size: 21px; }
   .state-error { align-items: flex-start; flex-direction: column; }
 }
+
+/* ---------- stage 7: install, offline status and backups ---------- */
+.offline-banner { padding: 10px 13px; margin: 0 0 16px; border: 1px solid color-mix(in srgb, var(--link) 32%, var(--border)); border-radius: 12px; background: var(--tint-link); color: var(--text); font-size: 13px; }
+.page-loading { min-height: 100px; display: grid; place-items: center; color: var(--muted); }
+.pwa-install-section, .data-backup-section { margin-bottom: 16px; }
+.pwa-section-heading { display: flex; align-items: flex-start; gap: 13px; }
+.pwa-section-heading h2 { font-size: 18px; font-weight: 700; }
+.pwa-section-heading .page-lead { margin-top: 4px; font-size: 14px; }
+.pwa-section-icon { width: 40px; height: 40px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 13px; background: var(--tint-link); color: var(--link); }
+.pwa-install-section > .btn { margin: 18px 0 0 53px; }
+.pwa-install-help { margin: 14px 0 0 53px; color: var(--muted); font-size: 13px; }
+.pwa-install-message { margin: 12px 0 0 53px; color: var(--cta); font-size: 13px; }
+.backup-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 0 53px; }
+.backup-feedback { display: flex; align-items: flex-start; gap: 8px; margin: 13px 0 0 53px; padding: 10px 12px; border-radius: 11px; font-size: 13px; }
+.backup-feedback.success { background: var(--tint-cta); color: var(--cta); }
+.backup-feedback.error { background: color-mix(in srgb, var(--danger) 9%, var(--surface)); color: var(--danger); }
+.backup-preview { display: grid; gap: 5px; margin: 14px 0 0 53px; padding: 13px; border: 1px solid var(--border); border-radius: 12px; background: color-mix(in srgb, var(--bg) 45%, var(--surface)); font-size: 13px; }
+.backup-preview > span { color: var(--muted); overflow-wrap: anywhere; }
+.backup-preview .btn { justify-self: start; margin-top: 8px; }
+.backup-caution { margin: 16px 0 0 53px; color: var(--muted); font-size: 12px; }
+@media (max-width: 560px) {
+  .pwa-install-section > .btn,
+  .pwa-install-help,
+  .pwa-install-message,
+  .backup-actions,
+  .backup-feedback,
+  .backup-preview,
+  .backup-caution { margin-left: 0; }
+  .backup-actions { align-items: stretch; flex-direction: column; }
+  .backup-actions .btn { width: 100%; }
+  .backup-preview .btn { width: 100%; }
+}

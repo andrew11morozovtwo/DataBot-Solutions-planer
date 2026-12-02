@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'wouter';
 import {
-  Sun, Moon, Monitor, MessageCircle, HardDrive, Check, AlertTriangle, Compass, Bell, Volume2,
+  Sun, Moon, Monitor, MessageCircle, Check, AlertTriangle, Bell, Volume2,
   type LucideIcon,
 } from 'lucide-react';
 import { useStorage, type Theme } from './storage';
@@ -15,7 +14,8 @@ import { localISOTimestamp } from '@/domain/dates';
 import { ConfirmDialog } from './ConfirmDialog';
 import { parseCommand } from '@/bot/parser';
 import { executeCommand, type PendingAction } from '@/bot/executor';
-export { StatePage } from './StatePage';
+import { PwaInstallSection } from './PwaInstallSection';
+import { DataBackupSection } from './DataBackupSection';
 
 export function ChatPage() {
   const { status } = useStorage();
@@ -153,17 +153,6 @@ export function ChatPage() {
         </ConfirmDialog>
       )}
     </>
-  );
-}
-
-export function NotFoundPage() {
-  return (
-    <section className="card pad rise" style={{ textAlign: 'center', marginTop: 24 }} data-testid="page-not-found">
-      <Compass size={32} color="var(--link)" aria-hidden="true" />
-      <h1 className="page-title" style={{ fontSize: 26 }}>Такой страницы нет</h1>
-      <p className="page-lead" style={{ margin: '8px auto 20px' }}>Похоже, адрес ведёт в пустоту. Вернёмся к сегодняшнему дню.</p>
-      <Link href="/" className="btn btn-cta" style={{ textDecoration: 'none' }} data-testid="link-back-home">На главную</Link>
-    </section>
   );
 }
 
@@ -376,18 +365,9 @@ export function SettingsPage() {
         {capabilityMessage && <div className="alert info" role="status" style={{ marginTop: 12 }} data-testid="text-reminder-capability-message">{capabilityMessage}</div>}
         {saving && <p className="page-lead" aria-live="polite" style={{ marginTop: 8, fontSize: 13 }}>Сохраняем настройки…</p>}
       </section>
+      <PwaInstallSection />
       <CategoriesSection />
-      <section className="card pad rise" style={{ animationDelay: '120ms' }}>
-        <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
-          <HardDrive size={22} color="var(--link)" aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
-          <div>
-            <h2 style={{ fontSize: 18, fontWeight: 700 }}>Данные</h2>
-            <p className="page-lead" style={{ marginTop: 4, fontSize: 14 }}>
-              Всё хранится в этом браузере на вашем устройстве. Нет аккаунта, сервера и аналитики. Экспорт и импорт JSON, а также работа без сети появятся позже. Очистка данных сайта в браузере удалит ваши записи.
-            </p>
-          </div>
-        </div>
-      </section>
+      <DataBackupSection />
     </>
   );
 }

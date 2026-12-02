@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
 import { CalendarDays, FolderKanban, Activity, MessageCircle, Settings as Cog, type LucideIcon } from 'lucide-react';
 import { Logo } from './Logo';
+import { preloadRoute } from './pageLoaders';
+import { usePwa } from './Pwa';
 
 export const NAV: { href: string; label: string; icon: LucideIcon; soon?: boolean }[] = [
   { href: '/', label: 'Сегодня', icon: CalendarDays },
@@ -13,6 +15,13 @@ export const NAV: { href: string; label: string; icon: LucideIcon; soon?: boolea
 
 export function Shell({ children }: { children: ReactNode }) {
   const [loc] = useLocation();
+  const { online } = usePwa();
+  const preload = (href: string) => {
+    if (href === loc) return;
+    void preloadRoute(href).catch((error: unknown) => {
+      console.warn(`Не удалось заранее загрузить страницу ${href}.`, error);
+    });
+  };
   return (
     <div className="app">
       <aside className="sidebar" aria-label="Основная навигация">
@@ -31,6 +40,8 @@ export function Shell({ children }: { children: ReactNode }) {
               className="nav-item"
               aria-current={loc === href ? 'page' : undefined}
               data-testid={`link-nav-${href.slice(1) || 'today'}`}
+              onMouseEnter={() => preload(href)}
+              onFocus={() => preload(href)}
             >
               <Icon size={19} strokeWidth={2} aria-hidden="true" />
               {label}
@@ -49,6 +60,11 @@ export function Shell({ children }: { children: ReactNode }) {
             <Logo size={30} />
             <b className="head" style={{ fontSize: 15 }}>DataBot</b>
           </div>
+          {!online && (
+            <div className="offline-banner" role="status" data-testid="status-offline">
+              Нет сети. Планировщик работает с сохранёнными на этом устройстве данными.
+            </div>
+          )}
           {children}
         </div>
       </main>

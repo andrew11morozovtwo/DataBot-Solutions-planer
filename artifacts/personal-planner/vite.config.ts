@@ -2,6 +2,7 @@ import path from 'path';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
 
 import runtimeErrorOverlay from '@replit/vite-plugin-runtime-error-modal';
 
@@ -13,13 +14,58 @@ if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
 
-const basePath = process.env.BASE_PATH || '/';
+const configuredBasePath = process.env.BASE_PATH || '/';
+const basePath = configuredBasePath.endsWith('/') ? configuredBasePath : `${configuredBasePath}/`;
 
 export default defineConfig({
   base: basePath,
   plugins: [
     react(),
     tailwindcss(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      injectRegister: 'auto',
+      includeAssets: [
+        'favicon.svg',
+        'pwa-icon-192.png',
+        'pwa-icon-512.png',
+        'robots.txt',
+      ],
+      manifest: {
+        id: basePath,
+        name: 'DataBot Solutions — Личный планировщик',
+        short_name: 'DataBot',
+        description: 'Личный планировщик с локальным хранением задач и заметок.',
+        lang: 'ru',
+        start_url: basePath,
+        scope: basePath,
+        display: 'standalone',
+        background_color: '#EDF2F5',
+        theme_color: '#EDF2F5',
+        icons: [
+          {
+            src: `${basePath}pwa-icon-192.png`,
+            sizes: '192x192',
+            type: 'image/png',
+            purpose: 'any',
+          },
+          {
+            src: `${basePath}pwa-icon-512.png`,
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'any maskable',
+          },
+        ],
+      },
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      filename: 'sw.js',
+      injectManifest: {
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest,woff,woff2}'],
+        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+      },
+      devOptions: { enabled: true, type: 'module', navigateFallback: 'index.html' },
+    }),
     runtimeErrorOverlay(),
     ...(process.env.NODE_ENV !== 'production' &&
     process.env.REPL_ID !== undefined

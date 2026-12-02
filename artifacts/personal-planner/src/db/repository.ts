@@ -252,4 +252,5 @@ export function createRepository(database: PlannerDatabase) {
   };
 }
 
-export const repository = createRepository(new PlannerDatabase());
+export const plannerDatabase = new PlannerDatabase();
+export const repository = createRepository(plannerDatabase);
