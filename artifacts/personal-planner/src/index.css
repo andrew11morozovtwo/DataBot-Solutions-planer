@@ -314,6 +314,8 @@ a { color: var(--link); }
 .chat-composer-actions { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .chat-composer-actions .voice-input { flex: 1 1 240px; }
 .chat-auto-send { margin: 0; font-size: 12px; }
+.chat-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+.chat-toolbar .page-lead { margin: 0; font-size: 12px; }
 @media (min-width: 768px) { .chat-panel { padding: 22px; } }
 @media (max-width: 767px) {
   .chat-panel { min-height: 0; }

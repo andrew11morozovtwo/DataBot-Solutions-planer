@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import {
   Sun, Moon, Monitor, Activity, MessageCircle, HardDrive, Check, AlertTriangle, Compass, Bell, Volume2,
@@ -12,6 +12,9 @@ import { VoiceInput } from './VoiceInput';
 import { repository } from '@/db/repository';
 import type { ChatMessage } from '@/domain/models';
 import { localISOTimestamp } from '@/domain/dates';
+import { ConfirmDialog } from './ConfirmDialog';
+import { parseCommand } from '@/bot/parser';
+import { executeCommand, type PendingAction } from '@/bot/executor';
 
 const SoonBadge = ({ n }: { n: number }) => (
   <span className="badge" data-testid={`badge-stage-${n}`}>Скоро</span>
@@ -58,7 +61,7 @@ function FuturePage({
 export const StatePage = () => (
   <FuturePage
     testid="empty-state" eyebrow="Состояние" title="Как вы себя чувствуете" icon={Activity} stage={6}
-    lead="Раздел для бережного внимания к себе. Сейчас здесь ничего не записывается."
+    lead="Полный раздел появится на этапе 6. Пока настроение и стресс можно записать через чат."
     points={['Настроение и стресс по шкале от 1 до 5', 'Рекомендации по нагрузке без ИИ', 'График настроения и выполненных задач']}
   />
 );
@@ -70,12 +73,15 @@ export function ChatPage() {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const historyEndRef = useRef<HTMLDivElement | null>(null);
   const executeImmediately = status.kind === 'ready' && status.settings.executeImmediately;
 
   useEffect(() => {
     let alive = true;
     repository.chatMessages.list().then((items) => {
-      if (alive) setMessages(items.sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
+      if (alive) setMessages(items.sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)));
     }).catch((err: unknown) => {
       if (alive) setError(err instanceof Error ? err.message : String(err));
     }).finally(() => {
@@ -83,6 +89,9 @@ export function ChatPage() {
     });
     return () => { alive = false; };
   }, []);
+  useEffect(() => {
+    historyEndRef.current?.scrollIntoView({ block: 'end' });
+  }, [messages]);
 
   const submit = async (raw: string) => {
     const text = raw.trim();
@@ -90,11 +99,21 @@ export function ChatPage() {
     setSending(true);
     setError('');
     try {
+      const userCreatedAt = localISOTimestamp();
       await repository.chatMessages.create({
-        id: crypto.randomUUID(), role: 'user', text, createdAt: localISOTimestamp(),
+        id: crypto.randomUUID(), role: 'user', text, createdAt: userCreatedAt,
       });
+      const result = await executeCommand(parseCommand(text), repository, pendingAction);
+      const replyTime = new Date();
+      const replyTimestamp = replyTime.getTime() > Date.parse(userCreatedAt)
+        ? localISOTimestamp(replyTime)
+        : localISOTimestamp(new Date(Date.parse(userCreatedAt) + 1));
+      await repository.chatMessages.create({
+        id: crypto.randomUUID(), role: 'bot', text: result.reply, createdAt: replyTimestamp,
+      });
+      setPendingAction(result.pending);
       const items = await repository.chatMessages.list();
-      setMessages(items.sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
+      setMessages(items.sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)));
       setDraft('');
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -109,21 +128,36 @@ export function ChatPage() {
     if (executeImmediately) void submit(transcript);
   };
 
+  const clearHistory = async () => {
+    const items = await repository.chatMessages.list();
+    await Promise.all(items.map((item) => repository.chatMessages.remove(item.id)));
+    setMessages([]);
+    setPendingAction(null);
+  };
+
   return (
     <>
       <Header
         eyebrow="Чат"
         title="Разговор с планировщиком"
-        lead="Пишите или диктуйте сообщение. Сейчас оно сохраняется на устройстве; выполнение команд появится на этапе 5."
+        lead="Пишите или диктуйте команды обычным языком. Все действия выполняются локально, без ИИ и внешних сервисов."
       />
       <section className="card chat-panel rise" data-testid="chat-page">
+        {messages.length > 0 && (
+          <div className="chat-toolbar">
+            <span className="page-lead">История хранится на этом устройстве.</span>
+            <button type="button" className="btn btn-ghost" onClick={() => setConfirmClear(true)} data-testid="button-clear-chat">
+              Очистить чат
+            </button>
+          </div>
+        )}
         <div className="chat-history" aria-live="polite" data-testid="chat-history">
           {loading && <p className="page-lead">Загружаем историю…</p>}
           {!loading && messages.length === 0 && (
             <div className="chat-empty">
               <MessageCircle size={25} aria-hidden="true" />
               <p>Здесь появятся ваши сообщения.</p>
-              <span>Пока бот ещё не выполняет команды.</span>
+              <span>Напишите «помощь», чтобы посмотреть команды.</span>
             </div>
           )}
           {messages.map((message) => (
@@ -133,6 +167,7 @@ export function ChatPage() {
               <time dateTime={message.createdAt}>{new Date(message.createdAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</time>
             </article>
           ))}
+          <div ref={historyEndRef} />
         </div>
         {error && <div className="alert" role="alert" data-testid="chat-error">{error}</div>}
         <form className="chat-composer" onSubmit={(event) => { event.preventDefault(); void submit(draft); }}>
@@ -156,6 +191,16 @@ export function ChatPage() {
           {executeImmediately && <p className="page-lead chat-auto-send">Голосовые сообщения отправляются сразу после распознавания.</p>}
         </form>
       </section>
+      {confirmClear && (
+        <ConfirmDialog
+          title="Очистить историю чата?"
+          confirmLabel="Удалить сообщения"
+          onClose={() => setConfirmClear(false)}
+          onConfirm={clearHistory}
+        >
+          <p>Все сообщения чата будут удалены с этого устройства. Задачи и другие данные не изменятся.</p>
+        </ConfirmDialog>
+      )}
     </>
   );
 }
@@ -374,7 +419,7 @@ export function SettingsPage() {
             <span>Выполнять голосовые команды сразу</span>
           </label>
           <p className="page-lead" style={{ margin: '5px 0 0', fontSize: 13 }}>
-            В чате распознанный текст будет отправлен без нажатия «Отправить». Выполнение команд ботом появится на этапе 5.
+            В чате распознанный текст будет отправлен без нажатия «Отправить» и обработан локальным ботом.
           </p>
         </div>
         {capabilityMessage && <div className="alert info" role="status" style={{ marginTop: 12 }} data-testid="text-reminder-capability-message">{capabilityMessage}</div>}

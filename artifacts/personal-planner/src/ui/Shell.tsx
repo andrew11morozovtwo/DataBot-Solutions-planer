@@ -7,7 +7,7 @@ export const NAV: { href: string; label: string; icon: LucideIcon; soon?: boolea
   { href: '/', label: 'Сегодня', icon: CalendarDays },
   { href: '/projects', label: 'Проекты', icon: FolderKanban },
   { href: '/state', label: 'Состояние', icon: Activity, soon: true },
-  { href: '/chat', label: 'Чат', icon: MessageCircle, soon: true },
+  { href: '/chat', label: 'Чат', icon: MessageCircle },
   { href: '/settings', label: 'Настройки', icon: Cog },
 ];
 
