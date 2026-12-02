@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import {
-  Sun, Moon, Monitor, Activity, MessageCircle, HardDrive, Check, AlertTriangle, Compass, Bell, Volume2,
+  Sun, Moon, Monitor, MessageCircle, HardDrive, Check, AlertTriangle, Compass, Bell, Volume2,
   type LucideIcon,
 } from 'lucide-react';
 import { useStorage, type Theme } from './storage';
@@ -15,56 +15,7 @@ import { localISOTimestamp } from '@/domain/dates';
 import { ConfirmDialog } from './ConfirmDialog';
 import { parseCommand } from '@/bot/parser';
 import { executeCommand, type PendingAction } from '@/bot/executor';
-
-const SoonBadge = ({ n }: { n: number }) => (
-  <span className="badge" data-testid={`badge-stage-${n}`}>Скоро</span>
-);
-
-/* ---------------- Future stages ---------------- */
-
-function FuturePage({
-  eyebrow, title, lead, icon: Icon, stage, points, testid,
-}: {
-  eyebrow: string; title: string; lead: string; icon: LucideIcon; stage: number; points: string[]; testid: string;
-}) {
-  return (
-    <>
-      <Header eyebrow={eyebrow} title={title} lead={lead} badge={<SoonBadge n={stage} />} />
-      <section className="card pad rise" style={{ animationDelay: '80ms' }} data-testid={testid}>
-        <div style={{ display: 'flex', gap: 18, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-          <div
-            aria-hidden="true"
-            style={{ width: 56, height: 56, borderRadius: 14, background: 'var(--tint-link)', color: 'var(--link)', display: 'grid', placeItems: 'center', flexShrink: 0 }}
-          >
-            <Icon size={26} />
-          </div>
-          <div style={{ flex: 1, minWidth: 220 }}>
-            <h2 style={{ fontSize: 19, fontWeight: 700 }}>Этот раздел ещё не открыт</h2>
-            <p className="page-lead" style={{ marginTop: 6 }}>
-              Раздел готовится. Что здесь появится:
-            </p>
-            <ul style={{ listStyle: 'none', padding: 0, margin: '16px 0 0', display: 'grid', gap: 10 }}>
-              {points.map((p) => (
-                <li key={p} style={{ display: 'flex', gap: 10, alignItems: 'baseline' }}>
-                  <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 999, background: 'var(--cta)', flexShrink: 0, transform: 'translateY(-1px)' }} />
-                  {p}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      </section>
-    </>
-  );
-}
-
-export const StatePage = () => (
-  <FuturePage
-    testid="empty-state" eyebrow="Состояние" title="Как вы себя чувствуете" icon={Activity} stage={6}
-    lead="Полный раздел появится на этапе 6. Пока настроение и стресс можно записать через чат."
-    points={['Настроение и стресс по шкале от 1 до 5', 'Рекомендации по нагрузке без ИИ', 'График настроения и выполненных задач']}
-  />
-);
+export { StatePage } from './StatePage';
 
 export function ChatPage() {
   const { status } = useStorage();

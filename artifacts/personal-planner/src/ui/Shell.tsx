@@ -6,7 +6,7 @@ import { Logo } from './Logo';
 export const NAV: { href: string; label: string; icon: LucideIcon; soon?: boolean }[] = [
   { href: '/', label: 'Сегодня', icon: CalendarDays },
   { href: '/projects', label: 'Проекты', icon: FolderKanban },
-  { href: '/state', label: 'Состояние', icon: Activity, soon: true },
+  { href: '/state', label: 'Состояние', icon: Activity },
   { href: '/chat', label: 'Чат', icon: MessageCircle },
   { href: '/settings', label: 'Настройки', icon: Cog },
 ];

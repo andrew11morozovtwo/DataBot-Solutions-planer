@@ -84,6 +84,7 @@ export function createRepository(database: PlannerDatabase) {
       const subscription = liveQuery(() => Promise.all([
         database.tasks.toArray(), database.recurrenceRules.toArray(),
         database.categories.toArray(), database.projects.toArray(), database.settings.toArray(),
+        database.moodEntries.toArray(),
       ])).subscribe({ next: () => listener(), error: () => listener() });
       return () => subscription.unsubscribe();
     },
