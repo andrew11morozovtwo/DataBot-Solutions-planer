@@ -102,6 +102,18 @@ describe('Локальный repository', () => {
     expect(Date.parse(saved!.remindAt) - Date.now()).toBeGreaterThanOrEqual(9 * 60_000);
     expect(Date.parse(saved!.remindAt) - Date.now()).toBeLessThanOrEqual(10 * 60_000);
   });
+  it('сохраняет сообщения чата только в локальном repository', async () => {
+    const message = {
+      id: 'chat-1', role: 'user' as const, text: 'Что на сегодня?',
+      createdAt: '2026-12-01T10:00:00+03:00',
+    };
+    await repo.chatMessages.create(message);
+    expect(await repo.chatMessages.list()).toEqual([message]);
+  });
+  it('сохраняет режим отправки голосовых сообщений сразу', async () => {
+    await repo.settings.patch({ executeImmediately: true });
+    expect((await repo.settings.get()).executeImmediately).toBe(true);
+  });
   it('обновляет запись состояния за тот же день', async () => {
     await repo.moodEntries.save({ date: '2026-12-01', mood: 3, stress: 2, note: '' });
     await repo.moodEntries.save({ date: '2026-12-01', mood: 5, stress: 1, note: 'Лучше' });

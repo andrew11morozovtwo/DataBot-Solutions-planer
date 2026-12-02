@@ -8,6 +8,10 @@ import { useStorage, type Theme } from './storage';
 import { Header } from './Common';
 import { CategoriesSection } from './CategoriesSection';
 import { russianVoices, speak, speechAvailable } from '@/services/voice';
+import { VoiceInput } from './VoiceInput';
+import { repository } from '@/db/repository';
+import type { ChatMessage } from '@/domain/models';
+import { localISOTimestamp } from '@/domain/dates';
 
 const SoonBadge = ({ n }: { n: number }) => (
   <span className="badge" data-testid={`badge-stage-${n}`}>Скоро</span>
@@ -59,13 +63,102 @@ export const StatePage = () => (
   />
 );
 
-export const ChatPage = () => (
-  <FuturePage
-    testid="empty-chat" eyebrow="Чат" title="Разговор с планировщиком" icon={MessageCircle} stage={5}
-    lead="Здесь появится помощник для разбора дня. Сейчас чат не подключён и никуда не отправляет данные."
-    points={['Текстовые команды для управления задачами', 'Бот на правилах, без ИИ и внешних сервисов', 'История чата только на устройстве']}
-  />
-);
+export function ChatPage() {
+  const { status } = useStorage();
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [draft, setDraft] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState('');
+  const executeImmediately = status.kind === 'ready' && status.settings.executeImmediately;
+
+  useEffect(() => {
+    let alive = true;
+    repository.chatMessages.list().then((items) => {
+      if (alive) setMessages(items.sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
+    }).catch((err: unknown) => {
+      if (alive) setError(err instanceof Error ? err.message : String(err));
+    }).finally(() => {
+      if (alive) setLoading(false);
+    });
+    return () => { alive = false; };
+  }, []);
+
+  const submit = async (raw: string) => {
+    const text = raw.trim();
+    if (!text || sending) return;
+    setSending(true);
+    setError('');
+    try {
+      await repository.chatMessages.create({
+        id: crypto.randomUUID(), role: 'user', text, createdAt: localISOTimestamp(),
+      });
+      const items = await repository.chatMessages.list();
+      setMessages(items.sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
+      setDraft('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const onVoiceTranscript = (text: string) => {
+    const transcript = text.slice(0, 1000);
+    setDraft(transcript);
+    if (executeImmediately) void submit(transcript);
+  };
+
+  return (
+    <>
+      <Header
+        eyebrow="Чат"
+        title="Разговор с планировщиком"
+        lead="Пишите или диктуйте сообщение. Сейчас оно сохраняется на устройстве; выполнение команд появится на этапе 5."
+      />
+      <section className="card chat-panel rise" data-testid="chat-page">
+        <div className="chat-history" aria-live="polite" data-testid="chat-history">
+          {loading && <p className="page-lead">Загружаем историю…</p>}
+          {!loading && messages.length === 0 && (
+            <div className="chat-empty">
+              <MessageCircle size={25} aria-hidden="true" />
+              <p>Здесь появятся ваши сообщения.</p>
+              <span>Пока бот ещё не выполняет команды.</span>
+            </div>
+          )}
+          {messages.map((message) => (
+            <article className={`chat-message ${message.role}`} key={message.id} data-testid={`chat-message-${message.id}`}>
+              <span className="chat-role">{message.role === 'user' ? 'Вы' : 'Планировщик'}</span>
+              <p>{message.text}</p>
+              <time dateTime={message.createdAt}>{new Date(message.createdAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</time>
+            </article>
+          ))}
+        </div>
+        {error && <div className="alert" role="alert" data-testid="chat-error">{error}</div>}
+        <form className="chat-composer" onSubmit={(event) => { event.preventDefault(); void submit(draft); }}>
+          <label className="field">
+            <span>Сообщение</span>
+            <textarea
+              className="textarea"
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              placeholder="Например: что у меня на сегодня?"
+              maxLength={1000}
+              data-testid="input-chat-message"
+            />
+          </label>
+          <div className="chat-composer-actions">
+            <VoiceInput onTranscript={onVoiceTranscript} testid="chat-voice-input" />
+            <button type="submit" className="btn btn-cta" disabled={sending || !draft.trim()} data-testid="button-chat-send">
+              {sending ? 'Отправляем…' : 'Отправить'}
+            </button>
+          </div>
+          {executeImmediately && <p className="page-lead chat-auto-send">Голосовые сообщения отправляются сразу после распознавания.</p>}
+        </form>
+      </section>
+    </>
+  );
+}
 
 export function NotFoundPage() {
   return (
@@ -268,6 +361,22 @@ export function SettingsPage() {
             ? 'Русский голос запускается после нажатия «Включить голос» на главном экране или включения этой настройки.'
             : 'Русский голос недоступен в этом браузере. Озвучка выключена; напоминания и остальные функции продолжают работать.'}
         </p>
+        <div className="settings-switch-wrap">
+          <label className="settings-switch">
+            <input
+              type="checkbox"
+              role="switch"
+              checked={settings.executeImmediately}
+              disabled={saving}
+              onChange={(event) => void patchSettings({ executeImmediately: event.target.checked })}
+              data-testid="switch-execute-immediately"
+            />
+            <span>Выполнять голосовые команды сразу</span>
+          </label>
+          <p className="page-lead" style={{ margin: '5px 0 0', fontSize: 13 }}>
+            В чате распознанный текст будет отправлен без нажатия «Отправить». Выполнение команд ботом появится на этапе 5.
+          </p>
+        </div>
         {capabilityMessage && <div className="alert info" role="status" style={{ marginTop: 12 }} data-testid="text-reminder-capability-message">{capabilityMessage}</div>}
         {saving && <p className="page-lead" aria-live="polite" style={{ marginTop: 8, fontSize: 13 }}>Сохраняем настройки…</p>}
       </section>

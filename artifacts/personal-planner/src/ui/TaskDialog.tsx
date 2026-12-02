@@ -6,6 +6,7 @@ import type { TaskInput, RecurrenceInput } from '@/domain/planning';
 import { CUSTOM_REMINDER_OFFSET, toLocalDateTimeInput, type ReminderInput } from '@/domain/reminders';
 import { Dialog } from './Dialog';
 import { errMsg, PRIORITY, STATUS, WEEKDAYS, longDate } from './format';
+import { VoiceInput } from './VoiceInput';
 
 type Freq = RecurrenceRule['frequency'];
 type EndType = RecurrenceRule['endType'];
@@ -121,6 +122,7 @@ export function TaskDialog({
           <span>Что нужно сделать</span>
           <input className="input" value={f.title} onChange={(e) => set('title', e.target.value)} placeholder="Например, позвонить маме" required maxLength={300} data-testid="input-task-title" />
         </label>
+          <VoiceInput onTranscript={(text) => set('title', text.slice(0, 300))} testid="task-voice-input" />
         <label className="field">
           <span>Подробности</span>
           <textarea className="textarea" value={f.description} onChange={(e) => set('description', e.target.value)} placeholder="Необязательно" data-testid="input-task-description" />
