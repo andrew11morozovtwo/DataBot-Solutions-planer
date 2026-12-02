@@ -143,11 +143,15 @@ export function createRepository(database: PlannerDatabase) {
         return clean;
       },
       remove: async (id: string): Promise<void> => {
-        await database.transaction('rw', database.categories, database.tasks, database.recurrenceRules, async () => {
+        await database.transaction('rw', database.categories, database.tasks, database.recurrenceRules, database.settings, async () => {
           await database.tasks.where('categoryId').equals(id).modify({ categoryId: null });
           const rules = await database.recurrenceRules.toArray();
           for (const rule of rules) {
             if (rule.template?.categoryId === id) await database.recurrenceRules.put({ ...rule, template: { ...rule.template, categoryId: null } });
+          }
+          const settings = await database.settings.get('app');
+          if (settings?.taskFilters?.categoryId === id) {
+            await database.settings.put({ ...settings, taskFilters: { ...settings.taskFilters, categoryId: '' } });
           }
           await database.categories.delete(id);
         });
@@ -168,11 +172,15 @@ export function createRepository(database: PlannerDatabase) {
         return clean;
       },
       remove: async (id: string): Promise<void> => {
-        await database.transaction('rw', database.projects, database.tasks, database.recurrenceRules, async () => {
+        await database.transaction('rw', database.projects, database.tasks, database.recurrenceRules, database.settings, async () => {
           await database.tasks.where('projectId').equals(id).modify({ projectId: null });
           const rules = await database.recurrenceRules.toArray();
           for (const rule of rules) {
             if (rule.template?.projectId === id) await database.recurrenceRules.put({ ...rule, template: { ...rule.template, projectId: null } });
+          }
+          const settings = await database.settings.get('app');
+          if (settings?.taskFilters?.projectId === id) {
+            await database.settings.put({ ...settings, taskFilters: { ...settings.taskFilters, projectId: '' } });
           }
           await database.projects.delete(id);
         });

@@ -1,8 +1,8 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Plus, FolderKanban, Pencil, Trash2, ChevronDown, CalendarDays, AlertTriangle } from 'lucide-react';
 import { repository } from '@/db/repository';
 import type { Project } from '@/domain/models';
-import { projectProgress } from '@/domain/planning';
+import { addDays, projectProgress } from '@/domain/planning';
 import { Header, ListSkeleton, LoadError, Empty, useTodayISO } from './Common';
 import { Dialog } from './Dialog';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -10,6 +10,8 @@ import { TaskItem } from './TaskItem';
 import { usePlannerData } from './usePlannerData';
 import { useTaskActions } from './useTaskActions';
 import { PROJECT_STATUS, compareTasks, errMsg, newId, plural, shortDate } from './format';
+
+const minDate = (...dates: string[]) => dates.filter(Boolean).reduce((a, b) => b < a ? b : a);
 
 function ProjectDialog({ project, onClose, onSaved }: { project?: Project; onClose: () => void; onSaved: () => void }) {
   const [f, setF] = useState({
@@ -79,9 +81,28 @@ function ProjectDialog({ project, onClose, onSaved }: { project?: Project; onClo
 export function ProjectsPage() {
   const today = useTodayISO();
   const { data, reload, retry } = usePlannerData();
+  const [generationAttempt, setGenerationAttempt] = useState(0);
+  const [generationError, setGenerationError] = useState<string | null>(null);
+  const reloadAfterTask = async () => {
+    setGenerationAttempt((value) => value + 1);
+    await reload();
+  };
+  useEffect(() => {
+    if (data.kind !== 'ready') return;
+    let alive = true;
+    setGenerationError(null);
+    repository.recurrenceRules.list()
+      .then((rules) => repository.tasks.ensureRange(
+        minDate(today, ...rules.map((rule) => rule.startDate ?? '')),
+        addDays(today, 30),
+      ))
+      .then(() => reload())
+      .catch((error) => { if (alive) setGenerationError(errMsg(error)); });
+    return () => { alive = false; };
+  }, [data.kind, generationAttempt, today, reload]);
   const categories = data.kind === 'ready' ? data.categories : [];
   const projects = data.kind === 'ready' ? data.projects : [];
-  const actions = useTaskActions({ categories, projects, reload });
+  const actions = useTaskActions({ categories, projects, reload: reloadAfterTask });
   const [editing, setEditing] = useState<{ project?: Project } | null>(null);
   const [deleting, setDeleting] = useState<Project | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -106,6 +127,7 @@ export function ProjectsPage() {
       />
       {data.kind === 'loading' && <ListSkeleton rows={3} />}
       {data.kind === 'error' && <LoadError message={data.message} onRetry={retry} />}
+      {generationError && <div className="alert" role="alert" style={{ marginBottom: 14 }} data-testid="text-project-generation-error">Не удалось подготовить повторы: {generationError}</div>}
       {data.kind === 'ready' && sorted.length === 0 && (
         <Empty icon={FolderKanban} title="Проектов пока нет" text="Создайте проект и привяжите к нему задачи — прогресс посчитается сам."
           action={<button type="button" className="btn btn-cta" onClick={() => setEditing({})} data-testid="button-empty-add-project"><Plus size={16} aria-hidden="true" /> Создать проект</button>}
@@ -139,7 +161,7 @@ export function ProjectsPage() {
                 </div>
                 <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 8, flexWrap: 'wrap' }}>
                   <span style={{ fontSize: 13, color: 'var(--muted)', flex: 1 }} data-testid={`text-project-progress-${p.id}`}>
-                    {pr.total === 0 ? 'Задач пока нет' : `${pr.done} из ${pr.total} ${plural(pr.total, 'задачи', 'задач', 'задач')} · ${pr.percent}%`}
+                    {pr.total === 0 ? 'Задач пока нет' : `${pr.done} из ${pr.total} ${plural(pr.total, 'задача', 'задачи', 'задач')} · ${pr.percent}%`}
                   </span>
                   <button type="button" className="btn btn-soft btn-sm" onClick={() => actions.create({ projectId: p.id, dueDate: null })} data-testid={`button-add-task-project-${p.id}`}>
                     <Plus size={14} aria-hidden="true" /> Задача

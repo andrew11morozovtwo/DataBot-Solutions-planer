@@ -5,7 +5,7 @@ import { errMsg } from './format';
 
 /**
  * Фильтры восстанавливаются из настроек до начала автосохранения.
- * Сохранение с задержкой; записи выстроены в очередь, чтобы старая не перезаписала новую.
+ * Сохранение с задержкой; записи выстроены в очередь, включая уход со страницы.
  */
 export function useSavedFilters() {
   const [filters, setFilters] = useState<TaskFilters>(emptyTaskFilters);
@@ -13,6 +13,25 @@ export function useSavedFilters() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const lastSaved = useRef<string>(JSON.stringify(emptyTaskFilters));
   const chain = useRef<Promise<void>>(Promise.resolve());
+  const latest = useRef(filters);
+  latest.current = filters;
+  const scheduled = useRef<string>('');
+
+  const queueSave = (snapshot: TaskFilters, json: string) => {
+    if (json === lastSaved.current || json === scheduled.current) return;
+    scheduled.current = json;
+    chain.current = chain.current
+      .then(() => repository.settings.patch({ taskFilters: snapshot }))
+      .then(() => {
+        lastSaved.current = json;
+        if (scheduled.current === json) scheduled.current = '';
+        setSaveError(null);
+      })
+      .catch((e) => {
+        if (scheduled.current === json) scheduled.current = '';
+        setSaveError(errMsg(e));
+      });
+  };
 
   useEffect(() => {
     let alive = true;
@@ -31,16 +50,17 @@ export function useSavedFilters() {
   useEffect(() => {
     if (!restored) return;
     const json = JSON.stringify(filters);
-    if (json === lastSaved.current) return;
+    if (json === lastSaved.current || json === scheduled.current) return;
     const timer = window.setTimeout(() => {
-      lastSaved.current = json;
-      const snapshot = filters;
-      chain.current = chain.current
-        .then(() => repository.settings.patch({ taskFilters: snapshot }))
-        .then(() => setSaveError(null))
-        .catch((e) => { lastSaved.current = ''; setSaveError(errMsg(e)); });
+      queueSave(filters, json);
     }, 450);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      // Навигация не должна терять ещё не сохранённый выбор.
+      if (JSON.stringify(latest.current) === json && json !== lastSaved.current) {
+        queueSave(filters, json);
+      }
+    };
   }, [filters, restored]);
 
   return { filters, setFilters, restored, saveError };

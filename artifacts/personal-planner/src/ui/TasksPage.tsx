@@ -43,6 +43,11 @@ export function TasksPage() {
   const [feedDays, setFeedDays] = useState(7);
   const { data, reload, retry } = usePlannerData();
   const { filters, setFilters, restored, saveError } = useSavedFilters();
+  const changeFilters = (next: typeof filters) => {
+    setFilters(next);
+    // Поиск ищет по всем задачам, независимо от выбранного временного списка.
+    if (next.search.trim()) setView('all');
+  };
   const categories = data.kind === 'ready' ? data.categories : [];
   const projects = data.kind === 'ready' ? data.projects : [];
   const actions = useTaskActions({
@@ -168,7 +173,7 @@ export function TasksPage() {
       </div>
 
       <div className="rise" style={{ animationDelay: '100ms' }}>
-        <FiltersBar filters={filters} onChange={setFilters} categories={categories} projects={projects} saveError={saveError} />
+        <FiltersBar filters={filters} onChange={changeFilters} categories={categories} projects={projects} saveError={saveError} disabled={!restored} />
       </div>
 
       {gen.error && (
@@ -198,7 +203,7 @@ export function TasksPage() {
           {total === 0 && overdue.length === 0 ? (
             filtersActive ? (
               <Empty icon={SearchX} title="Ничего не нашлось" text="Под эти условия задач нет. Попробуйте ослабить фильтры."
-                action={<button type="button" className="btn btn-ghost" onClick={() => setFilters({ ...filters, search: '', status: '', priority: '', categoryId: '', projectId: '', from: '', to: '' })} data-testid="button-empty-clear">Сбросить фильтры</button>}
+                action={<button type="button" className="btn btn-ghost" onClick={() => changeFilters({ ...filters, search: '', status: '', priority: '', categoryId: '', projectId: '', from: '', to: '' })} data-testid="button-empty-clear">Сбросить фильтры</button>}
                 testid="empty-filtered" />
             ) : (
               <Empty

@@ -123,6 +123,11 @@ describe('Проекты, категории и сохранённые филь�
     await repo.tasks.ensureRange('2026-12-01', '2026-12-02');
     expect((await repo.tasks.list()).every(task => task.categoryId === null)).toBe(true);
   });
+  it('удаление категории сбрасывает сохранённый фильтр этой категории', async () => {
+    await repo.settings.patch({ taskFilters: { ...emptyTaskFilters, categoryId: 'health', search: 'вода' } });
+    await repo.categories.remove('health');
+    expect((await repo.settings.get()).taskFilters).toEqual({ ...emptyTaskFilters, search: 'вода' });
+  });
   it('проект сохраняет поля и вычисляет прогресс', async () => {
     const project = { id: 'p', title: 'Цель', description: '', deadline: '2027-01-01', status: 'in_progress' as const };
     await repo.projects.create(project);
@@ -141,6 +146,12 @@ describe('Проекты, категории и сохранённые филь�
     const tasks = await repo.tasks.list();
     expect(tasks).toHaveLength(3);
     expect(tasks.every(task => task.projectId === null)).toBe(true);
+  });
+  it('удаление проекта сбрасывает сохранённый фильтр этого проекта', async () => {
+    await repo.projects.create({ id: 'p', title: 'Цель', description: '', deadline: null, status: 'new' });
+    await repo.settings.patch({ taskFilters: { ...emptyTaskFilters, projectId: 'p' } });
+    await repo.projects.remove('p');
+    expect((await repo.settings.get()).taskFilters).toEqual(emptyTaskFilters);
   });
   it('пустое название проекта отклоняется', async () => {
     await expect(repo.projects.create({ id: 'p', title: ' ', description: '', deadline: null, status: 'new' })).rejects.toThrow();
