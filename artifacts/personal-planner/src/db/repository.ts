@@ -4,6 +4,7 @@ import { defaultSettings, PlannerDatabase } from './database';
 import { localISOTimestamp } from '../domain/dates';
 import { dateObject, validateRecurrence, validateTask, type RecurrenceInput, type TaskInput } from '../domain/planning';
 import { firstRecurrenceDate, recurrenceDates } from '../domain/recurrence';
+import { reminderTimestamp, type ReminderInput } from '../domain/reminders';
 
 function entityRepository<T extends { id: string }>(table: Table<T, string>) {
   return {
@@ -24,8 +25,8 @@ export function createRepository(database: PlannerDatabase) {
     return task;
   }
 
-  async function writeTask(id: string | null, input: TaskInput, recurrence?: RecurrenceInput): Promise<Task> {
-    return database.transaction('rw', [database.tasks, database.recurrenceRules, database.categories, database.projects], async () => {
+  async function writeTask(id: string | null, input: TaskInput, recurrence?: RecurrenceInput, reminder?: ReminderInput | null): Promise<Task> {
+    return database.transaction('rw', [database.tasks, database.recurrenceRules, database.categories, database.projects, database.reminders], async () => {
       const clean = await validateReferences(input);
       const previous = id ? await database.tasks.get(id) : undefined;
       if (id && !previous) throw new Error('Задача уже удалена. Обновите список.');
@@ -49,6 +50,18 @@ export function createRepository(database: PlannerDatabase) {
         await database.recurrenceRules.add(rule);
       }
       await database.tasks.put(task);
+      if (reminder !== undefined) {
+        await database.reminders.where('taskId').equals(task.id).delete();
+        if (reminder && task.status !== 'done') {
+          await database.reminders.put({
+            id: crypto.randomUUID(),
+            taskId: task.id,
+            remindAt: reminderTimestamp(task, reminder),
+            offsetMinutes: reminder.offsetMinutes,
+            fired: false,
+          });
+        }
+      }
       return task;
     });
   }
@@ -76,12 +89,13 @@ export function createRepository(database: PlannerDatabase) {
     },
     tasks: {
       ...entityRepository(database.tasks),
-      add: (input: TaskInput, recurrence?: RecurrenceInput): Promise<Task> => writeTask(null, input, recurrence),
-      edit: (id: string, input: TaskInput, recurrence?: RecurrenceInput): Promise<Task> => writeTask(id, input, recurrence),
+      add: (input: TaskInput, recurrence?: RecurrenceInput, reminder?: ReminderInput | null): Promise<Task> => writeTask(null, input, recurrence, reminder),
+      edit: (id: string, input: TaskInput, recurrence?: RecurrenceInput, reminder?: ReminderInput | null): Promise<Task> => writeTask(id, input, recurrence, reminder),
       toggleDone: async (id: string): Promise<Task> =>
-        database.transaction('rw', database.tasks, async () => {
+        database.transaction('rw', database.tasks, database.reminders, async () => {
           const task = await database.tasks.get(id);
           if (!task) throw new Error('Задача уже удалена.');
+          if (task.status !== 'done') await database.reminders.where('taskId').equals(id).delete();
           const next: Task = {
             ...task, status: task.status === 'done' ? 'new' : 'done',
             completedAt: task.status === 'done' ? null : localISOTimestamp(),
@@ -186,7 +200,31 @@ export function createRepository(database: PlannerDatabase) {
         });
       },
     },
-    reminders: entityRepository(database.reminders),
+    reminders: {
+      ...entityRepository(database.reminders),
+      forTask: async (taskId: string) => database.reminders.where('taskId').equals(taskId).first(),
+      pending: async () => (await database.reminders.toArray()).filter((item) => !item.fired),
+      missed: async () => (await database.reminders.toArray()).filter((item) => item.fired),
+      markFired: async (ids: string[]): Promise<void> => {
+        await database.transaction('rw', database.reminders, async () => {
+          for (const id of ids) {
+            const reminder = await database.reminders.get(id);
+            if (reminder) await database.reminders.put({ ...reminder, fired: true });
+          }
+        });
+      },
+      dismiss: async (id: string): Promise<void> => { await database.reminders.delete(id); },
+      snooze: async (id: string, minutes = 10): Promise<void> => {
+        if (!Number.isInteger(minutes) || minutes < 1) throw new Error('Отложить можно минимум на одну минуту.');
+        const reminder = await database.reminders.get(id);
+        if (!reminder) return;
+        await database.reminders.put({
+          ...reminder,
+          remindAt: localISOTimestamp(new Date(Date.now() + minutes * 60_000)),
+          fired: false,
+        });
+      },
+    },
     chatMessages: entityRepository(database.chatMessages),
     moodEntries: {
       list: (): Promise<MoodEntry[]> => database.moodEntries.toArray(),

@@ -1,8 +1,9 @@
-import { useState, type FormEvent } from 'react';
-import { AlertTriangle, Repeat, Info } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { AlertTriangle, Repeat, Info, Bell } from 'lucide-react';
 import { repository } from '@/db/repository';
 import type { Category, Project, Task, RecurrenceRule } from '@/domain/models';
 import type { TaskInput, RecurrenceInput } from '@/domain/planning';
+import { CUSTOM_REMINDER_OFFSET, toLocalDateTimeInput, type ReminderInput } from '@/domain/reminders';
 import { Dialog } from './Dialog';
 import { errMsg, PRIORITY, STATUS, WEEKDAYS, longDate } from './format';
 
@@ -42,6 +43,35 @@ export function TaskDialog({
   });
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [reminderChoice, setReminderChoice] = useState('none');
+  const [customReminderAt, setCustomReminderAt] = useState('');
+  const [reminderReady, setReminderReady] = useState(!task);
+
+  useEffect(() => {
+    if (!task) {
+      setReminderReady(true);
+      return;
+    }
+    let alive = true;
+    setReminderReady(false);
+    repository.reminders.forTask(task.id).then((existing) => {
+      if (!alive) return;
+      if (!existing) {
+        setReminderChoice('none');
+        setCustomReminderAt('');
+      } else if (existing.offsetMinutes === CUSTOM_REMINDER_OFFSET) {
+        setReminderChoice('custom');
+        setCustomReminderAt(toLocalDateTimeInput(existing.remindAt));
+      } else {
+        setReminderChoice(String(existing.offsetMinutes));
+      }
+      setReminderReady(true);
+    }).catch((err) => {
+      if (!alive) return;
+      setError(errMsg(err));
+    });
+    return () => { alive = false; };
+  }, [task?.id]);
 
   const set = <K extends keyof TaskInput>(k: K, v: TaskInput[K]) => setF((p) => ({ ...p, [k]: v }));
   const setR = <K extends keyof RecurrenceInput>(k: K, v: RecurrenceInput[K]) => setRule((p) => ({ ...p, [k]: v }));
@@ -57,8 +87,15 @@ export function TaskDialog({
     const r: RecurrenceInput | undefined = repeat && !isRecurring
       ? { ...rule, daysOfWeek: rule.frequency === 'weekly' ? rule.daysOfWeek : [] }
       : undefined;
+    const reminder: ReminderInput | null = reminderChoice === 'none'
+      ? null
+      : reminderChoice === 'custom'
+        ? { offsetMinutes: CUSTOM_REMINDER_OFFSET, remindAt: customReminderAt }
+        : { offsetMinutes: Number(reminderChoice) };
     try {
-      const saved = task ? await repository.tasks.edit(task.id, input, r) : await repository.tasks.add(input, r);
+      const saved = task
+        ? await repository.tasks.edit(task.id, input, r, reminder)
+        : await repository.tasks.add(input, r, reminder);
       onSaved?.(saved);
       onClose();
     } catch (err) {
@@ -124,6 +161,48 @@ export function TaskDialog({
             </select>
           </label>
         </div>
+
+        <section className="reminder-options" aria-labelledby="reminder-title" data-testid="section-task-reminder">
+          <div className="reminder-title">
+            <Bell size={16} aria-hidden="true" />
+            <h3 id="reminder-title">Напоминание</h3>
+          </div>
+          <label className="field">
+            <span>Когда напомнить</span>
+            <select
+              className="select"
+              value={reminderChoice}
+              onChange={(e) => setReminderChoice(e.target.value)}
+              disabled={!reminderReady || f.status === 'done'}
+              data-testid="select-task-reminder"
+            >
+              <option value="none">Не напоминать</option>
+              <option value="0">В момент срока</option>
+              <option value="10">За 10 минут</option>
+              <option value="60">За час</option>
+              <option value="1440">За день</option>
+              <option value="custom">В своё время</option>
+            </select>
+          </label>
+          {reminderChoice === 'custom' && (
+            <label className="field">
+              <span>Дата и время напоминания</span>
+              <input
+                className="input"
+                type="datetime-local"
+                value={customReminderAt}
+                onChange={(e) => setCustomReminderAt(e.target.value)}
+                required
+                data-testid="input-task-reminder-custom"
+              />
+            </label>
+          )}
+          <p className="page-lead reminder-note">
+            {f.status === 'done'
+              ? 'Для выполненной задачи напоминание не создаётся.'
+              : 'Если время задачи не задано, срок считается на 09:00 по местному времени. Напоминания срабатывают, пока приложение открыто.'}
+          </p>
+        </section>
 
         {!isRecurring && (
           <div className="repeat">
@@ -198,8 +277,8 @@ export function TaskDialog({
         )}
         <div className="dialog-foot">
           <button type="button" className="btn btn-ghost" onClick={onClose} disabled={pending} data-testid="button-task-cancel">Отмена</button>
-          <button type="submit" className="btn btn-cta" disabled={pending} data-testid="button-task-save">
-            {pending ? 'Сохраняем…' : task ? 'Сохранить' : 'Добавить'}
+          <button type="submit" className="btn btn-cta" disabled={pending || !reminderReady} data-testid="button-task-save">
+            {pending ? 'Сохраняем…' : !reminderReady ? 'Загружаем…' : task ? 'Сохранить' : 'Добавить'}
           </button>
         </div>
       </form>

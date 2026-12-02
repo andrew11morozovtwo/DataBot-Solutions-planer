@@ -61,6 +61,47 @@ describe('Локальный repository', () => {
     await repo.tasks.remove(task.id);
     expect(await repo.reminders.list()).toEqual([]);
   });
+  it('создаёт напоминание вместе с задачей в выбранный срок', async () => {
+    const saved = await repo.tasks.add({
+      title: 'Встреча', description: '', dueDate: '2026-12-02', dueTime: '12:00',
+      priority: 'medium', categoryId: null, status: 'new', projectId: null,
+    }, undefined, { offsetMinutes: 10 });
+    const reminder = await repo.reminders.forTask(saved.id);
+    expect(reminder).toBeDefined();
+    expect(new Date(reminder!.remindAt).getTime()).toBe(new Date('2026-12-02T11:50:00').getTime());
+    expect(reminder?.fired).toBe(false);
+  });
+  it('задача и напоминание откатываются вместе при некорректном сроке', async () => {
+    await expect(repo.tasks.add({
+      title: 'Без даты', description: '', dueDate: null, dueTime: null,
+      priority: 'medium', categoryId: null, status: 'new', projectId: null,
+    }, undefined, { offsetMinutes: 0 })).rejects.toThrow('укажите дату');
+    expect(await repo.tasks.list()).toEqual([]);
+    expect(await repo.reminders.list()).toEqual([]);
+  });
+  it('заменяет старое напоминание при редактировании задачи', async () => {
+    await repo.tasks.create(task);
+    await repo.reminders.create({ id: 'old-reminder', taskId: task.id, remindAt: task.createdAt, offsetMinutes: 0, fired: false });
+    await repo.tasks.edit(task.id, { ...task, dueTime: '20:00' }, undefined, { offsetMinutes: 60 });
+    const reminders = await repo.reminders.list();
+    expect(reminders).toHaveLength(1);
+    expect(reminders[0]?.id).not.toBe('old-reminder');
+    expect(new Date(reminders[0]!.remindAt).getTime()).toBe(new Date('2026-12-01T19:00:00').getTime());
+  });
+  it('удаляет напоминание при отметке задачи выполненной', async () => {
+    await repo.tasks.create(task);
+    await repo.reminders.create({ id: 'r', taskId: task.id, remindAt: task.createdAt, offsetMinutes: 0, fired: false });
+    await repo.tasks.toggleDone(task.id);
+    expect(await repo.reminders.list()).toEqual([]);
+  });
+  it('откладывает напоминание и снова включает его в планировщик', async () => {
+    await repo.reminders.create({ id: 'r', taskId: task.id, remindAt: task.createdAt, offsetMinutes: 0, fired: true });
+    await repo.reminders.snooze('r');
+    const saved = await repo.reminders.get('r');
+    expect(saved?.fired).toBe(false);
+    expect(Date.parse(saved!.remindAt) - Date.now()).toBeGreaterThanOrEqual(9 * 60_000);
+    expect(Date.parse(saved!.remindAt) - Date.now()).toBeLessThanOrEqual(10 * 60_000);
+  });
   it('обновляет запись состояния за тот же день', async () => {
     await repo.moodEntries.save({ date: '2026-12-01', mood: 3, stress: 2, note: '' });
     await repo.moodEntries.save({ date: '2026-12-01', mood: 5, stress: 1, note: 'Лучше' });

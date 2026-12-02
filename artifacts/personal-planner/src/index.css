@@ -261,6 +261,40 @@ a { color: var(--link); }
 .switch { display: inline-flex; gap: 10px; align-items: center; cursor: pointer; font-weight: 600; color: var(--text); font-size: 14px; }
 .switch input { width: 18px; height: 18px; accent-color: var(--cta); }
 
+.reminder-options { border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; display: grid; gap: 12px; background: color-mix(in srgb, var(--bg) 48%, var(--surface)); }
+.reminder-title { display: flex; align-items: center; gap: 9px; color: var(--text); }
+.reminder-title h2, .reminder-title h3 { font-size: 17px; font-weight: 700; }
+.reminder-note { margin: 0; font-size: 13px; }
+.settings-switch { display: flex; gap: 10px; align-items: center; width: fit-content; cursor: pointer; color: var(--text); font-size: 14px; font-weight: 600; }
+.settings-switch input { width: 20px; height: 20px; accent-color: var(--cta); }
+.range { width: 100%; min-height: 34px; accent-color: var(--cta); }
+.voice-activation { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 14px 16px; margin: -2px 0 16px; border: 1px solid color-mix(in srgb, var(--link) 28%, var(--border)); border-radius: 14px; background: var(--tint-link); color: var(--link); }
+.voice-activation-copy { display: flex; align-items: flex-start; gap: 10px; flex: 1 1 220px; }
+.voice-activation-copy svg { flex: 0 0 auto; margin-top: 2px; }
+.voice-activation-copy strong { display: block; color: var(--text); font-size: 14px; }
+.voice-activation-copy p { margin: 3px 0 0; color: var(--muted); font-size: 13px; }
+.voice-activation-message { flex-basis: 100%; margin: 0; font-size: 13px; }
+.runtime-message { position: fixed; z-index: 60; top: 14px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; width: min(620px, calc(100vw - 28px)); padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--danger) 30%, var(--border)); border-radius: 12px; background: var(--surface); color: var(--danger); box-shadow: var(--shadow); font-size: 13px; }
+.runtime-message > span { flex: 1; }
+.reminder-stack { position: fixed; z-index: 45; top: 14px; right: 14px; display: grid; gap: 10px; width: min(390px, calc(100vw - 28px)); max-height: calc(100dvh - 28px); overflow: auto; }
+.reminder-banner { padding: 16px; border: 1px solid color-mix(in srgb, var(--cta) 42%, var(--border)); border-radius: 16px; background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.reminder-banner-title { display: flex; align-items: center; gap: 8px; color: var(--cta); }
+.reminder-banner-title strong { color: var(--text); overflow-wrap: anywhere; }
+.reminder-banner p { color: var(--muted); margin: 7px 0 12px; font-size: 13px; }
+.reminder-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.missed-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.missed-list li { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); }
+.missed-list li strong { overflow-wrap: anywhere; }
+.missed-list li p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+@media (min-width: 768px) { .reminder-stack { top: 18px; right: 18px; } }
+@media (max-width: 420px) {
+  .voice-activation { gap: 10px; padding: 10px 12px; }
+  .voice-activation-copy { flex-basis: 140px; align-items: center; gap: 8px; }
+  .voice-activation-copy p { display: none; }
+  .voice-activation .btn { width: auto; flex-shrink: 0; padding-inline: 12px; }
+  .reminder-banner .btn { flex: 1 1 140px; }
+}
+
 .toast { position: fixed; z-index: 40; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 14px; align-items: center; padding: 10px 10px 10px 18px; border-radius: 999px; background: var(--text); color: var(--bg); box-shadow: var(--shadow); font-size: 14px; animation: rise 0.3s cubic-bezier(0.2, 0.7, 0.2, 1) both; max-width: calc(100vw - 24px); }
 @media (min-width: 768px) { .toast { bottom: 28px; } }
 .toast button { border: 0; background: color-mix(in srgb, var(--bg) 16%, transparent); color: var(--bg); font: 600 13px var(--font-body); padding: 7px 14px; border-radius: 999px; cursor: pointer; }

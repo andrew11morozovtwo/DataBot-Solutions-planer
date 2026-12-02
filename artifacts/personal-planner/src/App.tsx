@@ -16,6 +16,7 @@ import { Logo } from '@/ui/Logo';
 import { StatePage, ChatPage, SettingsPage, NotFoundPage } from '@/ui/pages';
 import { TasksPage } from '@/ui/TasksPage';
 import { ProjectsPage } from '@/ui/ProjectsPage';
+import { ReminderRuntime } from '@/services/ReminderRuntime';
 
 function Gate() {
   const { status, retry } = useStorage();
@@ -58,6 +59,7 @@ function Gate() {
 
   return (
     <Shell>
+      <ReminderRuntime />
       <Switch>
         <Route path="/" component={TasksPage} />
         <Route path="/projects" component={ProjectsPage} />

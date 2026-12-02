@@ -13,6 +13,7 @@ type Ctx = {
   status: Status;
   retry: () => void;
   setTheme: (t: Theme) => Promise<void>;
+  patchSettings: (patch: Partial<Omit<Settings, 'id'>>) => Promise<Settings | null>;
   saving: boolean;
   saveError: string | null;
 };
@@ -66,23 +67,29 @@ export function StorageProvider({ children }: { children: ReactNode }) {
     return () => mq.removeEventListener('change', on);
   }, [theme]);
 
-  const setTheme = useCallback(async (t: Theme) => {
+  const patchSettings = useCallback(async (patch: Partial<Omit<Settings, 'id'>>) => {
     setSaving(true);
     setSaveError(null);
     try {
-      const settings = await repository.settings.patch({ theme: t });
+      const settings = await repository.settings.patch(patch);
       setStatus({ kind: 'ready', settings });
+      return settings;
     } catch (e) {
       setSaveError(errMsg(e));
+      return null;
     } finally {
       setSaving(false);
     }
   }, []);
 
+  const setTheme = useCallback(async (t: Theme) => {
+    await patchSettings({ theme: t });
+  }, [patchSettings]);
+
   const retry = useCallback(() => setAttempt((a) => a + 1), []);
 
   return (
-    <StorageContext.Provider value={{ status, retry, setTheme, saving, saveError }}>
+      <StorageContext.Provider value={{ status, retry, setTheme, patchSettings, saving, saveError }}>
       {children}
     </StorageContext.Provider>
   );

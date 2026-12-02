@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Plus, Sun, Sunrise, CalendarRange, Rows3, Inbox, ListTodo, SearchX, AlertTriangle, RotateCcw } from 'lucide-react';
+import { Plus, Sun, Sunrise, CalendarRange, Rows3, Inbox, ListTodo, SearchX, AlertTriangle, RotateCcw, Volume2 } from 'lucide-react';
 import { repository } from '@/db/repository';
 import type { Task } from '@/domain/models';
 import { addDays, filterTasks, weekRange } from '@/domain/planning';
@@ -10,6 +10,8 @@ import { usePlannerData } from './usePlannerData';
 import { useSavedFilters } from './useSavedFilters';
 import { useTaskActions } from './useTaskActions';
 import { capital, compareTasks, dayLabel, errMsg, longDate, parseISO, plural } from './format';
+import { useStorage } from './storage';
+import { russianVoices, speak, speechAvailable } from '@/services/voice';
 
 type View = 'today' | 'tomorrow' | 'week' | 'feed' | 'undated' | 'all';
 const VIEWS: { id: View; label: string; icon: typeof Sun }[] = [
@@ -35,6 +37,16 @@ function greeting() {
 }
 
 export function TasksPage() {
+  const { status: storageStatus, patchSettings } = useStorage();
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => russianVoices());
+  const [voiceMessage, setVoiceMessage] = useState('');
+  useEffect(() => {
+    if (!speechAvailable()) return;
+    const update = () => setVoices(russianVoices());
+    window.speechSynthesis.addEventListener('voiceschanged', update);
+    update();
+    return () => window.speechSynthesis.removeEventListener('voiceschanged', update);
+  }, []);
   const today = useTodayISO();
   const tomorrow = addDays(today, 1);
   const yesterday = addDays(today, -1);
@@ -124,6 +136,23 @@ export function TasksPage() {
     : view === 'feed' ? `${feedDays} ${plural(feedDays, 'день', 'дня', 'дней')} вперёд`
     : 'Задачи';
   const multi = view === 'week' || view === 'feed' || view === 'all';
+  const settings = storageStatus.kind === 'ready' ? storageStatus.settings : null;
+  const enableVoice = () => {
+    if (!settings) return;
+    const voice = voices.find((item) => item.voiceURI === settings.voiceURI) ?? voices[0];
+    if (!voice) {
+      setVoiceMessage('В этом браузере нет доступного русского голоса. Другие функции приложения работают.');
+      return;
+    }
+    if (!speak('Голосовые напоминания включены.', { ...settings, voiceURI: voice.voiceURI })) {
+      setVoiceMessage('Не удалось включить озвучивание. Проверьте звук и попробуйте ещё раз.');
+      return;
+    }
+    setVoiceMessage('');
+    void patchSettings({ voiceEnabled: true, voiceURI: voice.voiceURI }).then((saved) => {
+      if (!saved) setVoiceMessage('Голос включён в браузере, но настройку не удалось сохранить.');
+    });
+  };
 
   const renderList = (tasks: Task[], showDate: boolean) => (
     <ul className="card tasklist">
@@ -153,6 +182,22 @@ export function TasksPage() {
           </button>
         }
       />
+
+      {settings && !settings.voiceEnabled && (
+        <section className="voice-activation rise" aria-label="Озвучка напоминаний" data-testid="voice-activation">
+          <div className="voice-activation-copy">
+            <Volume2 size={19} aria-hidden="true" />
+            <div>
+              <strong>Голосовые напоминания</strong>
+              <p>{voices.length ? 'Включите озвучку одним нажатием.' : 'Русский голос недоступен в этом браузере; приложение продолжит работать без него.'}</p>
+            </div>
+          </div>
+          <button type="button" className="btn btn-cta btn-sm" onClick={enableVoice} disabled={!voices.length} data-testid="button-enable-voice">
+            Включить голос
+          </button>
+          {voiceMessage && <p className="voice-activation-message" role="status">{voiceMessage}</p>}
+        </section>
+      )}
 
       <div className="toolbar rise" style={{ animationDelay: '60ms' }}>
         <div className="seg scroll" role="group" aria-label="Вид">

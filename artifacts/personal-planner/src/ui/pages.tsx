@@ -1,11 +1,13 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import {
-  Sun, Moon, Monitor, Activity, MessageCircle, HardDrive, Check, AlertTriangle, Compass,
+  Sun, Moon, Monitor, Activity, MessageCircle, HardDrive, Check, AlertTriangle, Compass, Bell, Volume2,
   type LucideIcon,
 } from 'lucide-react';
 import { useStorage, type Theme } from './storage';
 import { Header } from './Common';
 import { CategoriesSection } from './CategoriesSection';
+import { russianVoices, speak, speechAvailable } from '@/services/voice';
 
 const SoonBadge = ({ n }: { n: number }) => (
   <span className="badge" data-testid={`badge-stage-${n}`}>Скоро</span>
@@ -85,9 +87,70 @@ const THEMES: { id: Theme; label: string; icon: LucideIcon }[] = [
 ];
 
 export function SettingsPage() {
-  const { status, setTheme, saving, saveError } = useStorage();
+  const { status, setTheme, patchSettings, saving, saveError } = useStorage();
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => russianVoices());
+  const [permission, setPermission] = useState(() => typeof Notification === 'undefined' ? 'unsupported' : Notification.permission);
+  const [serviceWorkerAvailable, setServiceWorkerAvailable] = useState(() => 'serviceWorker' in navigator);
+  const [capabilityMessage, setCapabilityMessage] = useState('');
+  useEffect(() => {
+    if (!speechAvailable()) return;
+    const update = () => setVoices(russianVoices());
+    window.speechSynthesis.addEventListener('voiceschanged', update);
+    update();
+    return () => window.speechSynthesis.removeEventListener('voiceschanged', update);
+  }, []);
   if (status.kind !== 'ready') return null;
   const current = status.settings.theme;
+  const settings = status.settings;
+  const turnVoiceOn = () => {
+    const voice = voices.find((item) => item.voiceURI === settings.voiceURI) ?? voices[0];
+    if (!voice) {
+      setCapabilityMessage('В этом браузере нет доступного русского голоса. Другие функции приложения работают.');
+      return;
+    }
+    if (!speak('Голосовые напоминания включены.', { ...settings, voiceURI: voice.voiceURI })) {
+      setCapabilityMessage('Браузер не разрешил озвучивание. Нажмите ещё раз или проверьте настройки звука.');
+      return;
+    }
+    setCapabilityMessage('');
+    void patchSettings({ voiceEnabled: true, voiceURI: voice.voiceURI }).then((saved) => {
+      if (!saved) setCapabilityMessage('Голос включён, но сохранить настройку не удалось.');
+    });
+  };
+  const changeNotifications = async (enabled: boolean) => {
+    setCapabilityMessage('');
+    if (!enabled) {
+      await patchSettings({ notificationsEnabled: false });
+      return;
+    }
+    if (typeof Notification === 'undefined') {
+      setPermission('unsupported');
+      setCapabilityMessage('Системные уведомления не поддерживаются этим браузером. Баннеры приложения продолжат работать.');
+      return;
+    }
+    if (!('serviceWorker' in navigator)) {
+      setServiceWorkerAvailable(false);
+      setCapabilityMessage('Браузер не поддерживает Service Worker для системных уведомлений. Напоминания в приложении продолжат работать.');
+      return;
+    }
+    try {
+      let result = Notification.permission;
+      if (result === 'default') result = await Notification.requestPermission();
+      setPermission(result);
+      if (result !== 'granted') {
+        await patchSettings({ notificationsEnabled: false });
+        setCapabilityMessage(result === 'denied'
+          ? 'Системные уведомления запрещены в настройках браузера. Баннеры и другие функции приложения продолжат работать.'
+          : 'Разрешение на системные уведомления не получено. Баннеры в приложении продолжат работать.');
+        return;
+      }
+      setServiceWorkerAvailable(true);
+      await patchSettings({ notificationsEnabled: true });
+    } catch {
+      await patchSettings({ notificationsEnabled: false });
+      setCapabilityMessage('Браузер не смог запросить разрешение. Баннеры приложения продолжат работать.');
+    }
+  };
 
   return (
     <>
@@ -124,6 +187,89 @@ export function SettingsPage() {
             </span>
           )}
         </div>
+      </section>
+      <section className="card pad rise" style={{ animationDelay: '90ms', marginBottom: 16 }} data-testid="settings-reminders">
+        <div className="reminder-title">
+          <Bell size={20} color="var(--link)" aria-hidden="true" />
+          <h2>Напоминания</h2>
+        </div>
+        <p className="page-lead" style={{ marginTop: 6, fontSize: 14 }}>
+          Напоминания работают, пока приложение открыто. Push при закрытом приложении без сервера не поддерживается.
+        </p>
+        <label className="settings-switch" style={{ marginTop: 16 }}>
+          <input
+            type="checkbox"
+            role="switch"
+            checked={settings.notificationsEnabled}
+            onChange={(event) => void changeNotifications(event.target.checked)}
+            data-testid="switch-notifications"
+          />
+          <span>Системные уведомления</span>
+        </label>
+        <p className="page-lead" style={{ marginTop: 8, fontSize: 13 }} data-testid="text-notification-capability">
+          {permission === 'granted' && serviceWorkerAvailable
+            ? 'Разрешение получено. При срабатывании появится уведомление браузера.'
+            : permission === 'denied'
+              ? 'Уведомления запрещены браузером. Их можно разрешить в настройках сайта.'
+              : permission === 'unsupported' || !serviceWorkerAvailable
+                ? 'Системные уведомления недоступны в этом браузере; внутри приложения напоминания продолжат работать.'
+                : 'Разрешение будет запрошено после включения этой настройки.'}
+        </p>
+        <div className="reminder-title" style={{ marginTop: 22 }}>
+          <Volume2 size={20} color="var(--link)" aria-hidden="true" />
+          <h2>Озвучка</h2>
+        </div>
+        <label className="settings-switch" style={{ marginTop: 14 }}>
+          <input
+            type="checkbox"
+            role="switch"
+            checked={settings.voiceEnabled}
+            disabled={!voices.length}
+            onChange={(event) => {
+              if (event.target.checked) turnVoiceOn();
+              else {
+                if (speechAvailable()) window.speechSynthesis.cancel();
+                void patchSettings({ voiceEnabled: false });
+              }
+            }}
+            data-testid="switch-voice"
+          />
+          <span>Озвучивать напоминания</span>
+        </label>
+        {voices.length > 0 && (
+          <>
+            <label className="field" style={{ marginTop: 14, maxWidth: 520 }}>
+              <span>Русский голос</span>
+              <select
+                className="select"
+                value={settings.voiceURI ?? voices[0].voiceURI}
+                onChange={(event) => void patchSettings({ voiceURI: event.target.value })}
+                data-testid="select-voice"
+              >
+                {voices.map((voice) => <option key={voice.voiceURI} value={voice.voiceURI}>{voice.name} · {voice.lang}</option>)}
+              </select>
+            </label>
+            <div className="grid2" style={{ marginTop: 14 }}>
+              <label className="field">
+                <span>Громкость · {Math.round(settings.voiceVolume * 100)}%</span>
+                <input className="range" type="range" min="0" max="1" step="0.05" value={settings.voiceVolume}
+                  onChange={(event) => void patchSettings({ voiceVolume: Number(event.target.value) })} data-testid="range-voice-volume" />
+              </label>
+              <label className="field">
+                <span>Скорость · {settings.voiceRate.toFixed(1)}×</span>
+                <input className="range" type="range" min="0.5" max="2" step="0.1" value={settings.voiceRate}
+                  onChange={(event) => void patchSettings({ voiceRate: Number(event.target.value) })} data-testid="range-voice-rate" />
+              </label>
+            </div>
+          </>
+        )}
+        <p className="page-lead" style={{ marginTop: 8, fontSize: 13 }} data-testid="text-voice-capability">
+          {voices.length
+            ? 'Русский голос запускается после нажатия «Включить голос» на главном экране или включения этой настройки.'
+            : 'Русский голос недоступен в этом браузере. Озвучка выключена; напоминания и остальные функции продолжают работать.'}
+        </p>
+        {capabilityMessage && <div className="alert info" role="status" style={{ marginTop: 12 }} data-testid="text-reminder-capability-message">{capabilityMessage}</div>}
+        {saving && <p className="page-lead" aria-live="polite" style={{ marginTop: 8, fontSize: 13 }}>Сохраняем настройки…</p>}
       </section>
       <CategoriesSection />
       <section className="card pad rise" style={{ animationDelay: '120ms' }}>
