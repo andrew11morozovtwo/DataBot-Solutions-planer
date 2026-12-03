@@ -64,7 +64,9 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest,woff,woff2}'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
       },
-      devOptions: { enabled: true, type: 'module', navigateFallback: 'index.html' },
+      // The Replit dev proxy redirects worker-script requests. Register the
+      // offline worker only from the production build, not in Vite preview.
+      devOptions: { enabled: false },
     }),
     runtimeErrorOverlay(),
     ...(process.env.NODE_ENV !== 'production' &&
