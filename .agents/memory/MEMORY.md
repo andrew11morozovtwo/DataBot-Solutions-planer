@@ -1,0 +1,1 @@
+- [Vite development service worker](vite-dev-service-worker.md) — don't cache Vite's development modules; stale optimizer chunks can break React hooks.
